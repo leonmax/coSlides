@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  projects      Project[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  outline     String    // Raw outline text from user
+  theme       String    @default("warm-gradient")
+  status      String    @default("draft") // draft | generating | ready
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  slides      Slide[]
+  versions    Version[]
+}
+
+model Slide {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  order       Int
+  title       String
+  subtitle    String?
+  layout      String   @default("bullet") // title | bullet | two-col | image-left | full-image
+  points      String   @default("[]") // JSON: string[]
+  notes       String?
+  sketchPath  String?  // Relative path under public/uploads/
+  media       String   @default("[]") // JSON: { type: 'image'|'video', path: string, caption?: string }[]
+  chatHistory String   @default("[]") // JSON: { role: 'user'|'assistant', content: string, timestamp: string }[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Version {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  label     String   // User-provided label e.g. "v1 - initial draft"
+  snapshot  String   // JSON: full serialized Project + Slide[]
+  createdAt DateTime @default(now())
+}
